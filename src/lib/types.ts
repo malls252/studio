@@ -1,8 +1,6 @@
-export type User = {
-  name: string;
-  email: string;
-  image: string;
-};
+import { type User as FirebaseUser } from 'firebase/auth';
+
+export type User = Pick<FirebaseUser, 'displayName' | 'email' | 'photoURL' | 'uid'>;
 
 export const DaysOfWeek = [
   'Monday',
@@ -34,4 +32,5 @@ export interface ScheduleItem {
   day: DayOfWeek;
   subject: Subject | string;
   time: string;
+  userId?: string;
 }

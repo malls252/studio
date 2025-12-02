@@ -7,13 +7,30 @@ import {
   useState,
   useEffect,
   type ReactNode,
-  useCallback,
+  useMemo,
 } from 'react';
-import { useAuth } from './auth-context';
+import {
+  useFirestore,
+  useUser,
+  useCollection,
+  useMemoFirebase,
+} from '@/firebase';
+import {
+  collection,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  doc,
+} from 'firebase/firestore';
+import {
+  addDocumentNonBlocking,
+  updateDocumentNonBlocking,
+  deleteDocumentNonBlocking,
+} from '@/firebase/non-blocking-updates';
 
 interface ScheduleContextType {
   schedule: ScheduleItem[];
-  addScheduleItem: (item: Omit<ScheduleItem, 'id'>) => void;
+  addScheduleItem: (item: Omit<ScheduleItem, 'id' | 'userId'>) => void;
   updateScheduleItem: (item: ScheduleItem) => void;
   deleteScheduleItem: (id: string) => void;
   loading: boolean;
@@ -24,71 +41,61 @@ const ScheduleContext = createContext<ScheduleContextType | undefined>(
 );
 
 export function ScheduleProvider({ children }: { children: ReactNode }) {
-  const [schedule, setSchedule] = useState<ScheduleItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const { user } = useAuth();
+  const firestore = useFirestore();
+  const { user, isUserLoading } = useUser();
 
-  const getStorageKey = useCallback(() => {
-    return user ? `eduplanner-schedule-${user.email}` : null;
-  }, [user]);
+  const scheduleCollectionPath = useMemo(
+    () => (user ? `users/${user.uid}/scheduleEntries` : null),
+    [user]
+  );
 
-  useEffect(() => {
-    setLoading(true);
-    const storageKey = getStorageKey();
-    if (storageKey) {
-      try {
-        const storedSchedule = localStorage.getItem(storageKey);
-        if (storedSchedule) {
-          setSchedule(JSON.parse(storedSchedule));
-        } else {
-          setSchedule([]);
-        }
-      } catch (error) {
-        console.error('Failed to parse schedule from localStorage', error);
-        setSchedule([]);
-      }
-    } else {
-      setSchedule([]);
-    }
-    setLoading(false);
-  }, [getStorageKey]);
+  const scheduleQuery = useMemoFirebase(
+    () =>
+      scheduleCollectionPath ? collection(firestore, scheduleCollectionPath) : null,
+    [firestore, scheduleCollectionPath]
+  );
 
-  const saveSchedule = (newSchedule: ScheduleItem[]) => {
-    const storageKey = getStorageKey();
-    if (storageKey) {
-      localStorage.setItem(storageKey, JSON.stringify(newSchedule));
-    }
-  };
+  const {
+    data: schedule,
+    isLoading,
+    error,
+  } = useCollection<ScheduleItem>(scheduleQuery);
 
-  const addScheduleItem = (item: Omit<ScheduleItem, 'id'>) => {
-    const newItem = { ...item, id: new Date().toISOString() };
-    const newSchedule = [...schedule, newItem];
-    setSchedule(newSchedule);
-    saveSchedule(newSchedule);
+  const addScheduleItem = (item: Omit<ScheduleItem, 'id' | 'userId'>) => {
+    if (!scheduleCollectionPath) return;
+    const colRef = collection(firestore, scheduleCollectionPath);
+    addDocumentNonBlocking(colRef, { ...item, userId: user?.uid });
   };
 
   const updateScheduleItem = (updatedItem: ScheduleItem) => {
-    const newSchedule = schedule.map((item) =>
-      item.id === updatedItem.id ? updatedItem : item
+    if (!scheduleCollectionPath) return;
+    const docRef = doc(
+      firestore,
+      scheduleCollectionPath,
+      updatedItem.id
     );
-    setSchedule(newSchedule);
-    saveSchedule(newSchedule);
+    const { id, ...data } = updatedItem;
+    updateDocumentNonBlocking(docRef, data);
   };
 
   const deleteScheduleItem = (id: string) => {
-    const newSchedule = schedule.filter((item) => item.id !== id);
-    setSchedule(newSchedule);
-    saveSchedule(newSchedule);
+    if (!scheduleCollectionPath) return;
+    const docRef = doc(firestore, scheduleCollectionPath, id);
+    deleteDocumentNonBlocking(docRef);
   };
+
+  if (error) {
+    console.error("Error fetching schedule:", error);
+  }
 
   return (
     <ScheduleContext.Provider
       value={{
-        schedule,
+        schedule: schedule || [],
         addScheduleItem,
         updateScheduleItem,
         deleteScheduleItem,
-        loading,
+        loading: isLoading || isUserLoading,
       }}
     >
       {children}

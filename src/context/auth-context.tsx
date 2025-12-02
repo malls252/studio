@@ -1,65 +1,49 @@
 "use client";
 
-import type { User } from '@/lib/types';
-import { useRouter } from 'next/navigation';
 import {
-  createContext,
-  useContext,
-  useState,
-  useEffect,
-  type ReactNode,
-} from 'react';
+  GoogleAuthProvider,
+  signInWithPopup,
+  signOut as firebaseSignOut,
+} from 'firebase/auth';
+import { useRouter } from 'next/navigation';
+import { createContext, useContext, type ReactNode } from 'react';
+import { useAuth as useFirebaseAuth, useUser } from '@/firebase';
 
 interface AuthContextType {
-  user: User | null;
-  signIn: () => void;
-  signOut: () => void;
+  signIn: () => Promise<void>;
+  signOut: () => Promise<void>;
+  user: ReturnType<typeof useUser>['user'];
   loading: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const MOCK_USER: User = {
-  name: 'Alex Doe',
-  email: 'alex.doe@example.com',
-  image: 'https://picsum.photos/seed/user/100/100',
-};
-
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const auth = useFirebaseAuth();
+  const { user, isUserLoading } = useUser();
   const router = useRouter();
 
-  useEffect(() => {
+  const signIn = async () => {
+    const provider = new GoogleAuthProvider();
     try {
-      const storedUser = localStorage.getItem('eduplanner-user');
-      if (storedUser) {
-        setUser(JSON.parse(storedUser));
-      }
+      await signInWithPopup(auth, provider);
+      router.push('/dashboard');
     } catch (error) {
-      console.error('Failed to parse user from localStorage', error);
-      localStorage.removeItem('eduplanner-user');
-    } finally {
-      setLoading(false);
+      console.error('Error signing in with Google', error);
     }
-  }, []);
-
-  const signIn = () => {
-    setLoading(true);
-    setUser(MOCK_USER);
-    localStorage.setItem('eduplanner-user', JSON.stringify(MOCK_USER));
-    router.push('/dashboard');
-    setLoading(false);
   };
 
-  const signOut = () => {
-    setUser(null);
-    localStorage.removeItem('eduplanner-user');
-    router.push('/');
+  const signOut = async () => {
+    try {
+      await firebaseSignOut(auth);
+      router.push('/');
+    } catch (error) {
+      console.error('Error signing out', error);
+    }
   };
 
   return (
-    <AuthContext.Provider value={{ user, signIn, signOut, loading }}>
+    <AuthContext.Provider value={{ user, signIn, signOut, loading: isUserLoading }}>
       {children}
     </AuthContext.Provider>
   );
