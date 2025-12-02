@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -64,6 +65,16 @@ export default function ScheduleEditor({
     },
   });
 
+  useEffect(() => {
+    if (isOpen) {
+      form.reset({
+        subject: scheduleItem?.subject || '',
+        day: scheduleItem?.day || 'Monday',
+        time: scheduleItem?.time || '',
+      });
+    }
+  }, [isOpen, scheduleItem, form]);
+
   const onSubmit = (values: z.infer<typeof formSchema>) => {
     try {
       if (scheduleItem) {
@@ -83,15 +94,6 @@ export default function ScheduleEditor({
       });
     }
   };
-
-  // Reset form when dialog opens with new or different data
-  if (isOpen !== form.formState.isDirty) {
-    form.reset({
-      subject: scheduleItem?.subject || '',
-      day: scheduleItem?.day || 'Monday',
-      time: scheduleItem?.time || '',
-    });
-  }
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
