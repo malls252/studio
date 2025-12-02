@@ -1,3 +1,28 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "hero-image",
+      "description": "A vibrant image of a person studying, representing learning and planning.",
+      "imageUrl": "https://images.unsplash.com/photo-1759922378123-a1f4f1e39bae?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxlZHVjYXRpb24lMjBsZWFybmluZ3xlbnwwfHx8fDE3NjQ2NTI3OTJ8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "education learning"
+    },
+    {
+      "id": "feature-1",
+      "description": "An image of a calendar or schedule, highlighting the planning feature.",
+      "imageUrl": "https://images.unsplash.com/photo-1622231299877-ec8d5cfc0888?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHxzY2hlZHVsZSUyMHBsYW5uZXJ8ZW58MHx8fHwxNzY0NzAwMjExfDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "schedule planner"
+    },
+    {
+      "id": "feature-2",
+      "description": "A clean dashboard interface.",
+      "imageUrl": "https://images.unsplash.com/photo-1659018966825-43297e655ccf?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHxkYXNoYm9hcmQlMjBpbnRlcmZhY2V8ZW58MHx8fHwxNzY0NjI2NjUwfDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "dashboard interface"
+    },
+    {
+      "id": "feature-3",
+      "description": "A representation of secure login.",
+      "imageUrl": "https://images.unsplash.com/photo-1511296265581-c2450046447d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8Z29vZ2xlJTIwbG9naW58ZW58MHx8fHwxNzY0NzAwMjExfDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "google login"
+    }
+  ]
 }
