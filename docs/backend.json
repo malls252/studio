@@ -1,0 +1,178 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user within the EduPlanner application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
+        },
+        "googleId": {
+          "type": "string",
+          "description": "Google ID of the user, obtained from Google Sign-In."
+        },
+        "name": {
+          "type": "string",
+          "description": "The user's display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address.",
+          "format": "email"
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "URL of the user's profile image.",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "id",
+        "googleId",
+        "name",
+        "email",
+        "imageUrl"
+      ]
+    },
+    "Subject": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Subject",
+      "type": "object",
+      "description": "Represents a subject that a user can schedule.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Subject entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the subject (e.g., Math, History)."
+        },
+        "description": {
+          "type": "string",
+          "description": "A brief description of the subject."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Subject)"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "userId"
+      ]
+    },
+    "ScheduleEntry": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ScheduleEntry",
+      "type": "object",
+      "description": "Represents a single entry in a user's learning schedule.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the ScheduleEntry entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N ScheduleEntry)"
+        },
+        "subjectId": {
+          "type": "string",
+          "description": "Reference to Subject. (Relationship: Subject 1:N ScheduleEntry)"
+        },
+        "dayOfWeek": {
+          "type": "string",
+          "description": "The day of the week for this schedule entry (e.g., Monday, Tuesday)."
+        },
+        "startTime": {
+          "type": "string",
+          "description": "The start time for this schedule entry (e.g., 09:00)."
+        },
+        "endTime": {
+          "type": "string",
+          "description": "The end time for this schedule entry (e.g., 10:00)."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "subjectId",
+        "dayOfWeek",
+        "startTime",
+        "endTime"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profile information.  Path-based ownership.  All User data is private to the user.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/subjects/{subjectId}",
+        "definition": {
+          "entityName": "Subject",
+          "schema": {
+            "$ref": "#/backend/entities/Subject"
+          },
+          "description": "Stores subjects created by a user. Includes 'userId' to enforce ownership. Path-based ownership.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            },
+            {
+              "name": "subjectId",
+              "description": "The unique identifier for the subject."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/scheduleEntries/{scheduleEntryId}",
+        "definition": {
+          "entityName": "ScheduleEntry",
+          "schema": {
+            "$ref": "#/backend/entities/ScheduleEntry"
+          },
+          "description": "Stores schedule entries for a user. Includes 'userId' to enforce ownership. Path-based ownership.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            },
+            {
+              "name": "scheduleEntryId",
+              "description": "The unique identifier for the schedule entry."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure is designed to ensure secure and scalable data management for the EduPlanner application, focusing on user-owned data and authorization independence. The design leverages path-based ownership to simplify security rules and optimize data retrieval. Each user has their own dedicated space for subjects and schedule entries, ensuring data privacy and efficient querying.\n\nAuthorization Independence is achieved by avoiding the need for `get()` calls in security rules.  Since `Subject` and `ScheduleEntry` are subcollections of `/users/{userId}`, access control is determined solely by the user's ID in the path. This eliminates hierarchical authorization dependencies and enables atomic operations (transactions/batches) without compromising security.\n\nQAPs (Rules are not Filters) are supported by segregating data based on ownership.  Listing subjects or schedule entries is always scoped to a specific user, preventing unauthorized access to other users' data.  The structure facilitates secure `list` operations as the rules can efficiently check the `request.auth.uid` against the `userId` path parameter.\n\nRadical Consistency: All wildcard names are semantically meaningful (`userId`, `subjectId`)."
+  }
+}

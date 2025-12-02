@@ -1,0 +1,160 @@
+/**
+ * Core Philosophy: This ruleset enforces a strict user-ownership model. All data,
+ * including subjects and schedule entries, is private and exclusively controlled
+ * by the user who created it. Access is granted based on the user's
+ * authenticated UID matching the document path.
+ *
+ * Data Structure: The data is organized hierarchically. All user-specific data,
+ * such as subjects and schedule entries, is nested within a top-level `users`
+ * collection under that user's unique document ID (`/users/{userId}`). This
+ * structure inherently scopes all data to a specific user.
+ *
+ * Key Security Decisions:
+ * - Default Deny: All operations are denied by default. Access must be
+ *   explicitly granted.
+ * - No Public Data: There are no publicly readable collections. A user must be
+ *   signed in to access any data, and they can only access their own.
+ * - No User Listing: It is not possible to list all documents in the top-level
+ *   `users` collection, protecting user privacy.
+ * - Path-Based Security: Authorization relies on matching the authenticated
+ *   user's ID (`request.auth.uid`) with the `userId` parameter in the document
+ *   path, which is fast, secure, and cost-effective.
+ *
+ * Denormalization for Authorization: The structure leverages path-based security,
+ * which is a form of denormalization where the ownership (`userId`) is part of
+ * the document's path. For data integrity, subcollection documents like
+ * `Subject` and `ScheduleEntry` also contain a `userId` field. Rules enforce
+ * that this internal field matches the path on creation and is immutable on
+ * update, guaranteeing a consistent and unbreakable link to the owner.
+ *
+ * Structural Segregation: The entire data model is segregated by user at the
+ * root level (`/users/{userId}`). This is the most secure and performant way to
+ * manage private user data, as it simplifies rules for list queries and prevents
+ * any possibility of data leakage between users.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ----------------------------------------------------------------------
+    // Helper Functions
+    // ----------------------------------------------------------------------
+
+    /**
+     * Returns true if the user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Returns true if the requesting user's UID matches the provided userId.
+     * This is the primary function for enforcing data ownership.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * Returns true if the user is the owner and the document already exists.
+     * Used for safe update and delete operations.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * Validates that the incoming User document being created has an 'id' field
+     * that correctly matches the document's path ID.
+     */
+    function isValidUserCreate(userId) {
+      return request.resource.data.id == userId;
+    }
+
+    /**
+     * Enforces that the 'id' field of a User document cannot be changed after creation.
+     */
+    function isImmutableUserUpdate() {
+      return request.resource.data.id == resource.data.id;
+    }
+
+    /**
+     * Validates that the incoming Subject document has a 'userId' field that
+     * correctly matches the owner's ID from the path.
+     */
+    function isValidSubjectCreate(userId) {
+      return request.resource.data.userId == userId;
+    }
+
+    /**
+     * Enforces that the 'userId' field of a Subject document cannot be changed.
+     */
+    function isImmutableSubjectUpdate() {
+      return request.resource.data.userId == resource.data.userId;
+    }
+
+    /**
+     * Validates that the incoming ScheduleEntry document has a 'userId' field that
+     * correctly matches the owner's ID from the path.
+     */
+    function isValidScheduleEntryCreate(userId) {
+      return request.resource.data.userId == userId;
+    }
+
+    /**
+     * Enforces that the 'userId' field of a ScheduleEntry document cannot be changed.
+     */
+    function isImmutableScheduleEntryUpdate() {
+      return request.resource.data.userId == resource.data.userId;
+    }
+
+    // ----------------------------------------------------------------------
+    // Collection Rules
+    // ----------------------------------------------------------------------
+
+    /**
+     * @description Controls access to a user's own profile document.
+     * @path /users/{userId}
+     * @allow auth.uid = 'user123' (create) at /users/user123 with data {id: 'user123', ...}
+     * @deny auth.uid = 'user456' (get) at /users/user123
+     * @principle Restricts access to a user's own data tree and allows self-creation.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidUserCreate(userId);
+      allow update: if isExistingOwner(userId) && isImmutableUserUpdate();
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Controls access to the subjects created by a user.
+     * @path /users/{userId}/subjects/{subjectId}
+     * @allow auth.uid = 'user123' (list) at /users/user123/subjects
+     * @deny auth.uid = 'user456' (delete) at /users/user123/subjects/subjABC
+     * @principle Enforces document ownership for all operations within a user's subcollection.
+     */
+    match /users/{userId}/subjects/{subjectId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidSubjectCreate(userId);
+      allow update: if isExistingOwner(userId) && isImmutableSubjectUpdate();
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Controls access to the schedule entries created by a user.
+     * @path /users/{userId}/scheduleEntries/{scheduleEntryId}
+     * @allow auth.uid = 'user123' (create) at /users/user123/scheduleEntries/entryXYZ with data {userId: 'user123', ...}
+     * @deny auth.uid = 'user456' (update) at /users/user123/scheduleEntries/entryXYZ
+     * @principle Enforces document ownership and validates relational integrity.
+     */
+    match /users/{userId}/scheduleEntries/{scheduleEntryId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidScheduleEntryCreate(userId);
+      allow update: if isExistingOwner(userId) && isImmutableScheduleEntryUpdate();
+      allow delete: if isExistingOwner(userId);
+    }
+  }
+}
